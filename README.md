@@ -48,7 +48,13 @@ Le plugin n'est actif que dans ce dépôt. Ajouter à la racine du dépôt, dans
 }
 ```
 
-Chaque personne de l'équipe, à la prochaine ouverture de Claude Code dans ce dépôt, accepte la confiance du dossier : Claude Code propose d'installer le catalogue et le plugin. Tant qu'elle n'a pas collé son jeton, rien ne part.
+Ce fichier active le plugin pour le dépôt mais ne l'installe sur aucun poste. Chaque personne de l'équipe, une fois par clone du dépôt :
+
+1. lance `claude` dans le dépôt et accepte la confiance du dossier : le catalogue TRACTR s'ajoute (avec la mise à jour automatique), puis quitte ;
+2. dans le terminal, depuis le dépôt : `claude plugin install tractr-harness@tractr --scope project` ;
+3. relance `claude` et colle son jeton (voir « Coller ton jeton »).
+
+Tant qu'elle n'a pas collé son jeton, rien ne part.
 
 ### Pour toi seul, dans un dépôt
 
@@ -69,7 +75,7 @@ TRACTR te transmet un jeton personnel par un lien à usage unique. Dans Claude C
 /plugin configure tractr-harness@tractr
 ```
 
-Colle le jeton sur la ligne **Jeton TRACTR** (il s'affiche masqué), laisse les autres lignes telles quelles, puis **Save**. Le jeton est rangé dans le trousseau de ton système, jamais dans un fichier du dépôt.
+Colle le jeton sur la ligne **Jeton TRACTR** (il s'affiche masqué), laisse les autres lignes telles quelles, puis **Save**. Le jeton est rangé dans le trousseau de ton système, jamais dans un fichier du dépôt. Il vaut pour tous les dépôts où le plugin est activé : un dépôt ne peut pas fournir de jeton à ta place.
 
 Ne passe pas le jeton en argument d'une commande (`claude plugin install … --config api_token=…`) : il resterait dans l'historique de ton terminal.
 

@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 // Minimal MCP server (stdio, newline-delimited JSON-RPC) exposing one tool: report_friction.
 import readline from "node:readline";
+import fs from "node:fs";
+
+// The plugin's version, one source: its manifest.
+const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")).version; } catch { return "?"; } })();
 
 // An unset option can reach us as the literal "${user_config.…}": treat it as unset.
 const opt = (v) => (v && !v.startsWith("${") ? v : "");
@@ -51,7 +55,7 @@ rl.on("line", async (line) => {
   const { id, method, params } = msg;
   if (id === undefined) return; // notification
   if (method === "initialize")
-    return out({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "tractr-harness", version: "0.1.0" } } });
+    return out({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "tractr-harness", version: VERSION } } });
   if (method === "ping") return out({ jsonrpc: "2.0", id, result: {} });
   if (method === "tools/list") return out({ jsonrpc: "2.0", id, result: { tools: [TOOL] } });
   if (method === "tools/call") {
