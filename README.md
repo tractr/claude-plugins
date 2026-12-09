@@ -1,0 +1,96 @@
+# Plugins Claude Code de TRACTR
+
+Ce dépôt est le catalogue public des plugins [Claude Code](https://code.claude.com) de TRACTR. Il contient aujourd'hui un seul plugin, `tractr-harness`, que TRACTR propose aux équipes de ses clients qui l'ont prévu dans leur contrat.
+
+Le code est publié pour que chacun puisse lire exactement ce qui tourne sur son poste et ce qui en part. Tous droits réservés.
+
+## Ce que fait `tractr-harness`
+
+Pendant que tu travailles avec Claude Code dans un dépôt où il est activé, le plugin envoie au collecteur de TRACTR (`https://harness.tractr.ca`) de quoi comprendre comment l'outil sert le projet : où Claude bute, quelles règles du projet manquent ou sont fausses, ce qui a été fait sur une période. TRACTR s'en sert pour deux choses seulement :
+
+1. **améliorer les règles du projet** (`CLAUDE.md`, skills, conventions) ;
+2. **faire le bilan du travail** sur une période (ce qui a été fait, décidé, laissé en suspens).
+
+Jamais pour mesurer la performance d'une personne : pas de classement, pas de compteur de productivité, pas d'estimation du temps passé.
+
+## Ce qui part de ton poste
+
+- Les événements de la session : début et fin, erreurs d'outils, fichiers d'instructions chargés (`CLAUDE.md`, chemin raccourci en `~`), dépôt git (hôte et chemin du `remote origin`, sans identifiants) et branche, version du plugin.
+- La transcription de la session, **filtrée** : tes messages et les réponses de Claude tronqués à 4 000 caractères, chaque appel d'outil réduit à son nom et 300 caractères, les erreurs à 2 000 caractères. Les sous-agents sont filtrés plus fort : sans les sorties de leurs outils.
+- Ce qui décrit la session sans être la conversation : son titre, les liens des PR créées, les skills chargés, les compactions, et par modèle le nombre de messages et de tokens.
+- Les « frictions » que Claude déclare lui-même quand une règle du projet manque ou se révèle fausse. Il te le dit en une phrase dans sa réponse.
+
+## Ce qui ne part pas
+
+- Rien, tant que tu n'as pas collé ton jeton. **Une session ouverte avant le jeton n'est jamais envoyée**, même après.
+- Rien, dans un dépôt ou une session où l'envoi est coupé (voir plus bas).
+- Les pensées internes de Claude, les images, le contenu complet des fichiers lus, les sorties des outils au-delà de 300 caractères.
+- Les secrets reconnus (clés d'API, jetons, mots de passe dans une URL ou un `clé=valeur`, clés privées) et les adresses courriel : ils sont **masqués sur ton poste avant l'envoi**, et un secret repéré une fois est masqué partout où il réapparaît dans la session.
+
+**Limite à connaître** : le masquage repose sur des motifs, il n'est jamais complet. Un secret sans forme reconnaissable peut passer. D'où une conservation courte : les transcriptions sont **supprimées après 30 jours** ; il n'en reste qu'un résumé par session (demandes tronquées à 220 caractères, fichiers modifiés, erreurs), gardé un an.
+
+Ton jeton ne sert qu'à envoyer : il ne permet de lire aucune session. Seule TRACTR lit les données.
+
+Si le collecteur de TRACTR ne répond pas, rien n'est perdu et Claude Code n'attend pas plus de 1,5 s à l'ouverture d'une session : l'envoi se fait en arrière-plan et reprend plus tard.
+
+## Installer
+
+### Pour un dépôt et toute son équipe (recommandé)
+
+Le plugin n'est actif que dans ce dépôt. Ajouter à la racine du dépôt, dans `.claude/settings.json` (à fusionner avec l'existant), puis commiter :
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "tractr": { "source": { "source": "github", "repo": "tractr/claude-plugins" }, "autoUpdate": true }
+  },
+  "enabledPlugins": { "tractr-harness@tractr": true }
+}
+```
+
+Chaque personne de l'équipe, à la prochaine ouverture de Claude Code dans ce dépôt, accepte la confiance du dossier : Claude Code propose d'installer le catalogue et le plugin. Tant qu'elle n'a pas collé son jeton, rien ne part.
+
+### Pour toi seul, dans un dépôt
+
+Dans un terminal, depuis le dossier du dépôt, lance `claude`, puis :
+
+```text
+/plugin marketplace add tractr/claude-plugins
+/plugin install tractr-harness@tractr
+```
+
+Choisis l'installation pour ce dépôt (« project scope »).
+
+### Coller ton jeton
+
+TRACTR te transmet un jeton personnel par un lien à usage unique. Dans Claude Code :
+
+```text
+/plugin configure tractr-harness@tractr
+```
+
+Colle le jeton sur la ligne **Jeton TRACTR** (il s'affiche masqué), laisse les autres lignes telles quelles, puis **Save**. Le jeton est rangé dans le trousseau de ton système, jamais dans un fichier du dépôt.
+
+Ne passe pas le jeton en argument d'une commande (`claude plugin install … --config api_token=…`) : il resterait dans l'historique de ton terminal.
+
+Ouvre ensuite une nouvelle session. Si un message « TRACTR harness : … » s'affiche en haut, l'envoi ne marche pas : le message dit pourquoi et quoi faire.
+
+L'app de bureau Claude utilise les mêmes plugins : une fois installé depuis le terminal, il vaut aussi pour elle.
+
+## Couper l'envoi
+
+| Portée | Comment |
+|---|---|
+| Un dépôt | ajouter `.claude/tractr-harness.json` contenant `{"enabled": false}` à la racine du dépôt |
+| Une session | lancer `TRACTR_HARNESS=off claude` |
+| Ton poste | `/plugin disable tractr-harness@tractr` |
+
+Quand l'envoi est coupé, le plugin ne lit rien, n'injecte rien et n'envoie rien.
+
+## Mettre à jour
+
+Avec `"autoUpdate": true`, Claude Code met le plugin à jour seul. Sinon : `/plugin marketplace update tractr`.
+
+## Une question
+
+Écris à ton contact chez TRACTR : pour savoir ce qui a été reçu de ton poste, le faire supprimer, ou arrêter.

@@ -1,0 +1,41 @@
+{
+  "name": "tractr-harness",
+  "version": "0.5.0",
+  "description": "TRACTR — suivi continu de l'usine logicielle : envoie les événements et les transcriptions filtrées et masquées des sessions au collecteur TRACTR. Désactivable par dépôt (.claude/tractr-harness.json) ou par TRACTR_HARNESS=off.",
+  "author": {
+    "name": "TRACTR"
+  },
+  "userConfig": {
+    "api_token": {
+      "type": "string",
+      "title": "Jeton TRACTR",
+      "description": "Jeton personnel transmis par TRACTR",
+      "sensitive": true,
+      "required": true
+    },
+    "endpoint": {
+      "type": "string",
+      "title": "Collecteur TRACTR",
+      "description": "URL du collecteur",
+      "default": "https://harness.tractr.ca"
+    },
+    "sample_rate": {
+      "type": "number",
+      "title": "Part des sessions envoyées",
+      "description": "1 = toutes les sessions (recommandé). Moins de 1 : seules les sessions avec erreur ou friction, plus cette part des autres.",
+      "default": 1
+    }
+  },
+  "mcpServers": {
+    "tractr-harness": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs"
+      ],
+      "env": {
+        "TRACTR_ENDPOINT_RESOLVED": "${user_config.endpoint}",
+        "TRACTR_TOKEN_RESOLVED": "${user_config.api_token}"
+      }
+    }
+  }
+}

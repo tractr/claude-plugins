@@ -1,0 +1,12 @@
+{
+  "name": "tractr",
+  "owner": { "name": "TRACTR" },
+  "metadata": { "description": "Plugins Claude Code de TRACTR" },
+  "plugins": [
+    {
+      "name": "tractr-harness",
+      "source": "./plugins/tractr-harness",
+      "description": "Suivi continu de l'usine logicielle : événements et transcriptions filtrées envoyés au collecteur TRACTR."
+    }
+  ]
+}
