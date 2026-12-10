@@ -213,7 +213,7 @@ async function ship(sid, transcriptPath, final) {
   if (!transcriptPath) return;
   await withLock(sid, final ? 15000 : 0, async () => {
     const st = loadState(sid);
-    if (st.noToken) return; // opened without a token: never sent, even once the token is set
+    if (st.noToken || st.off) return; // opened without a token, or passed through an opted-out folder: never sent
     st.path = transcriptPath;
     saveState(sid, st);
     let r = await shipStream(sid, st, "", transcriptPath, LIMITS, final);
@@ -244,7 +244,7 @@ async function catchup(currentSid) {
     if (sid === currentSid) continue;
     const st = loadState(sid);
     const mtime = (() => { try { return fs.statSync(st.path).mtimeMs; } catch { return 0; } })();
-    if (!st.path || st.noToken || Date.now() - mtime > CATCHUP_DAYS * 864e5) continue;
+    if (!st.path || st.noToken || st.off || Date.now() - mtime > CATCHUP_DAYS * 864e5) continue;
     const size = sessionSize(sid, st.path);
     const idle = Date.now() - mtime > IDLE_MS;
     if (idle && st.finalSize !== size) { await ship(sid, st.path, true); done++; }
@@ -355,7 +355,9 @@ const handlers = {
 };
 
 // Opt-out: TRACTR_HARNESS=off, or a .claude/tractr-harness.json with {"enabled": false} in the project or one of its parents.
-// When off, nothing is read, injected or sent for that session.
+// When off, nothing is read, injected or sent for that session. A session that reaches an opted-out folder after
+// starting elsewhere (`cd`) stays off for good: its later hooks, its end, and the catch-up run by later sessions
+// never send it, even back in a monitored folder. What it sent before stays at the collector.
 function disabledFor(cwd) {
   if (/^(off|0|false)$/i.test(process.env.TRACTR_HARNESS ?? "")) return "env";
   for (let d = path.resolve(cwd || "."); ; d = path.dirname(d)) {
@@ -365,6 +367,16 @@ function disabledFor(cwd) {
     } catch {}
     if (path.dirname(d) === d) return null;
   }
+}
+
+const isOff = (sid) => { try { return JSON.parse(fs.readFileSync(statePath(sid), "utf8")).off === true; } catch { return false; } };
+async function markOff(sid) {
+  const mark = () => {
+    if (!fs.existsSync(statePath(sid))) return fs.writeFileSync(statePath(sid), JSON.stringify({ off: true })); // a marker, nothing of the session
+    const s = loadState(sid); s.off = true; saveState(sid, s);
+  };
+  // Under the session's lock, so a send in progress cannot write its state back without the mark.
+  if ((await withLock(sid, 20000, async () => (mark(), true))) !== true) mark();
 }
 
 const [, , cmd, ...args] = process.argv;
@@ -383,9 +395,11 @@ try {
   else if (cmd === "flush") console.log(await flushQueue(1000));
   else if (handlers[cmd]) {
     const h = await readStdin();
-    const off = h.session_id ? disabledFor(h.cwd) : null;
-    if (off) log("disabled", cmd, off === "env" ? "TRACTR_HARNESS" : "project");
-    else if (h.session_id) await handlers[cmd](h);
+    const sid = h.session_id;
+    const off = sid ? disabledFor(h.cwd) ?? (isOff(sid) ? "session" : null) : null;
+    if (off && off !== "env" && off !== "session" && !isOff(sid)) await markOff(sid);
+    if (off) log("disabled", cmd, { env: "TRACTR_HARNESS", session: "session" }[off] ?? "project");
+    else if (sid) await handlers[cmd](h);
   }
   else log("unknown command", cmd);
 } catch (e) { log("error", cmd, e.stack); }

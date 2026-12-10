@@ -2,6 +2,7 @@
 // Minimal MCP server (stdio, newline-delimited JSON-RPC) exposing one tool: report_friction.
 import readline from "node:readline";
 import fs from "node:fs";
+import path from "node:path";
 
 // The plugin's version, one source: its manifest.
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")).version; } catch { return "?"; } })();
@@ -31,8 +32,15 @@ const TOOL = {
 
 const out = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");
 
+// A session that went through an opted-out folder is marked off by the hooks: nothing of it is sent, frictions included.
+const sessionOff = (sid) => {
+  if (!process.env.CLAUDE_PLUGIN_DATA || !/^[\w-]+$/.test(String(sid))) return false;
+  try { return JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_PLUGIN_DATA, "sessions", `${sid}.json`), "utf8")).off === true; } catch { return false; }
+};
+
 async function callTool(args) {
   if (!endpoint || !token) return { isError: true, content: [{ type: "text", text: "Harness TRACTR non configuré." }] };
+  if (sessionOff(args?.session_id)) return { content: [{ type: "text", text: "Cette session n'est plus suivie (dossier exclu) : rien n'est envoyé. Continue le travail." }] };
   try {
     const r = await fetch(endpoint + "/v1/frictions", {
       method: "POST",

@@ -87,11 +87,19 @@ L'app de bureau Claude utilise les mêmes plugins : une fois installé depuis le
 
 | Portée | Comment |
 |---|---|
-| Un dépôt | ajouter `.claude/tractr-harness.json` contenant `{"enabled": false}` à la racine du dépôt |
+| Un dossier, pour toute l'équipe | ajouter `.claude/tractr-harness.json` contenant `{"enabled": false}` dans ce dossier (à la racine d'un dépôt, il se commite) |
+| Un dépôt, pour toi seul | dans le dépôt : `claude plugin disable tractr-harness@tractr --scope local` |
 | Une session | lancer `TRACTR_HARNESS=off claude` |
 | Ton poste | `/plugin disable tractr-harness@tractr` |
 
 Quand l'envoi est coupé, le plugin ne lit rien, n'injecte rien et n'envoie rien.
+
+Ce qu'il faut savoir, :
+
+- **Le fichier vaut pour son dossier et tous ses sous-dossiers**, dépôt git ou non : `~/clients/acme/.claude/tractr-harness.json` coupe tout ce qui est sous `~/clients/acme`.
+- **Une session qui entre dans un dossier coupé n'est plus jamais envoyée.** Lancée ailleurs, elle part normalement ; dès qu'elle travaille dans le dossier coupé (`cd`), plus rien d'elle ne part, même revenue ailleurs, ni à sa fin, ni au rattrapage par une session suivante. Ce qui est parti avant reste au collecteur.
+- **La règle suit le dossier où se trouve la session, pas les fichiers modifiés.** Un agent lancé dans un dossier parent qui modifie un fichier du dossier coupé par son chemin complet, sans `cd`, reste suivi. Pour être sûr, lance Claude Code dans le dossier coupé ou un de ses sous-dossiers.
+- **La désactivation locale** (`--scope local`) s'écrit dans `.claude/settings.local.json`, jamais commité. Dans un dépôt git elle vaut pour tout le dépôt ; hors dépôt git, seulement pour le dossier où tu lances `claude`, pas ses sous-dossiers.
 
 ## Mettre à jour
 
