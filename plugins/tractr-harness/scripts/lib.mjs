@@ -1,7 +1,10 @@
 // Filtering, redaction and signal detection for Claude Code transcripts. Node, zero dependencies.
 import { createHash } from "node:crypto";
 
-export const LIMITS = { text: 4000, toolIn: 300, toolOut: 300, error: 2000 };
+// Successful tool outputs are not kept: they are where file contents, environment dumps and client data
+// leak past the pattern redaction, and nothing downstream reads them. A result keeps its link to its call
+// (and its error flag); errors keep their text.
+export const LIMITS = { text: 4000, toolIn: 300, toolOut: 0, error: 2000 };
 // Subagent transcripts: what they did (tools, errors, answers) matters, their tool outputs do not.
 // They weigh about as much as the sessions themselves.
 export const SUB_LIMITS = { text: 2000, toolIn: 300, toolOut: 0, error: 1000 };

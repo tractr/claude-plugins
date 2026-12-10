@@ -16,7 +16,7 @@ Jamais pour mesurer la performance d'une personne : pas de classement, pas de co
 ## Ce qui part de ton poste
 
 - Les événements de la session : début et fin, erreurs d'outils, fichiers d'instructions chargés (`CLAUDE.md`, chemin raccourci en `~`), dépôt git (hôte et chemin du `remote origin`, sans identifiants) et branche, version du plugin.
-- La transcription de la session, **filtrée** : tes messages et les réponses de Claude tronqués à 4 000 caractères, chaque appel d'outil réduit à son nom et 300 caractères, les erreurs à 2 000 caractères. Les sous-agents sont filtrés plus fort : sans les sorties de leurs outils.
+- La transcription de la session, **filtrée** : tes messages et les réponses de Claude tronqués à 4 000 caractères, chaque appel d'outil réduit à son nom et 300 caractères, sans ce que l'outil a répondu sauf en cas d'erreur (2 000 caractères). Les sous-agents sont filtrés plus fort : leurs textes et leurs erreurs sont coupés plus court.
 - Ce qui décrit la session sans être la conversation : son titre, les liens des PR créées, les skills chargés, les compactions, et par modèle le nombre de messages et de tokens.
 - Les « frictions » que Claude déclare lui-même quand une règle du projet manque ou se révèle fausse. Il te le dit en une phrase dans sa réponse.
 
@@ -24,7 +24,7 @@ Jamais pour mesurer la performance d'une personne : pas de classement, pas de co
 
 - Rien, tant que tu n'as pas collé ton jeton. **Une session ouverte avant le jeton n'est jamais envoyée**, même après.
 - Rien, dans un dépôt ou une session où l'envoi est coupé (voir plus bas).
-- Les pensées internes de Claude, les images, le contenu complet des fichiers lus, les sorties des outils au-delà de 300 caractères.
+- Les pensées internes de Claude, les images, ce que les outils ont répondu (contenu des fichiers lus, sorties des commandes), sauf leurs erreurs.
 - Les secrets reconnus (clés d'API, jetons, mots de passe dans une URL ou un `clé=valeur`, clés privées) et les adresses courriel : ils sont **masqués sur ton poste avant l'envoi**, et un secret repéré une fois est masqué partout où il réapparaît dans la session.
 
 **Limite à connaître** : le masquage repose sur des motifs, il n'est jamais complet. Un secret sans forme reconnaissable peut passer. D'où une conservation courte : les transcriptions sont **supprimées après 30 jours** ; il n'en reste qu'un résumé par session (demandes tronquées à 220 caractères, fichiers modifiés, erreurs), gardé un an.

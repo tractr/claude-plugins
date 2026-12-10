@@ -1,6 +1,6 @@
 {
   "name": "tractr-harness",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "TRACTR — suivi continu de l'usine logicielle : envoie les événements et les transcriptions filtrées et masquées des sessions au collecteur TRACTR. Désactivable par dépôt (.claude/tractr-harness.json) ou par TRACTR_HARNESS=off.",
   "author": {
     "name": "TRACTR"
