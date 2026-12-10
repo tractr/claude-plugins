@@ -89,17 +89,28 @@ L'app de bureau Claude utilise les mêmes plugins : une fois installé depuis le
 |---|---|
 | Un dossier, pour toute l'équipe | ajouter `.claude/tractr-harness.json` contenant `{"enabled": false}` dans ce dossier (à la racine d'un dépôt, il se commite) |
 | Un dépôt, pour toi seul | dans le dépôt : `claude plugin disable tractr-harness@tractr --scope local` |
+| Tout sauf certains dossiers, pour toi seul | la liste des dossiers suivis, ci-dessous |
 | Une session | lancer `TRACTR_HARNESS=off claude` |
 | Ton poste | `/plugin disable tractr-harness@tractr` |
 
 Quand l'envoi est coupé, le plugin ne lit rien, n'injecte rien et n'envoie rien.
 
-Ce qu'il faut savoir, :
+Ce qu'il faut savoir :
 
-- **Le fichier vaut pour son dossier et tous ses sous-dossiers**, dépôt git ou non : `~/clients/acme/.claude/tractr-harness.json` coupe tout ce qui est sous `~/clients/acme`.
-- **Une session qui entre dans un dossier coupé n'est plus jamais envoyée.** Lancée ailleurs, elle part normalement ; dès qu'elle travaille dans le dossier coupé (`cd`), plus rien d'elle ne part, même revenue ailleurs, ni à sa fin, ni au rattrapage par une session suivante. Ce qui est parti avant reste au collecteur.
-- **La règle suit le dossier où se trouve la session, pas les fichiers modifiés.** Un agent lancé dans un dossier parent qui modifie un fichier du dossier coupé par son chemin complet, sans `cd`, reste suivi. Pour être sûr, lance Claude Code dans le dossier coupé ou un de ses sous-dossiers.
+- **Le fichier vaut pour son dossier et tous ses sous-dossiers**, dépôt git ou non : `~/clients/acme/.claude/tractr-harness.json` coupe tout ce qui est sous `~/clients/acme`. Illisible (JSON invalide), il coupe aussi.
+- **Une session qui entre dans un dossier coupé, ou qui sort de ta liste, n'est plus jamais envoyée.** Lancée ailleurs, elle part normalement ; dès qu'elle travaille dans le dossier coupé (`cd`), plus rien d'elle ne part, même revenue ailleurs, ni à sa fin, ni au rattrapage par une session suivante. Ce qui est parti avant reste au collecteur.
+- **La règle suit le dossier où se trouve la session, pas les fichiers modifiés.** Un agent qui modifie un fichier d'un dossier coupé par son chemin complet reste suivi. Et Claude Code ramène la session dans son projet après une commande qui en sort (`cd ~/Documents && …`) : cette commande ne change pas le dossier de la session, qui reste suivie. Pour être sûr, lance Claude Code dans le dossier coupé ou un de ses sous-dossiers.
 - **La désactivation locale** (`--scope local`) s'écrit dans `.claude/settings.local.json`, jamais commité. Dans un dépôt git elle vaut pour tout le dépôt ; hors dépôt git, seulement pour le dossier où tu lances `claude`, pas ses sous-dossiers.
+
+### Ne suivre que certains dossiers
+
+Crée `~/.claude/tractr-harness.json` dans ton dossier personnel, avec la liste des dossiers à suivre :
+
+```json
+{ "only": ["~/Dev", "~/clients/acme"] }
+```
+
+Seules les sessions lancées dans un de ces dossiers ou leurs sous-dossiers sont envoyées ; toutes les autres sont coupées. La liste est personnelle : un dépôt peut couper l'envoi chez lui, jamais l'ouvrir hors de ta liste. Un chemin commence par `~/` ou `/`. Si le fichier est illisible (JSON invalide, chemin relatif), rien n'est envoyé : dans le doute, le plugin ne suit rien.
 
 ## Mettre à jour
 

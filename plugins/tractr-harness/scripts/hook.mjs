@@ -354,17 +354,33 @@ const handlers = {
   },
 };
 
-// Opt-out: TRACTR_HARNESS=off, or a .claude/tractr-harness.json with {"enabled": false} in the project or one of its parents.
+// Opt-out: TRACTR_HARNESS=off; a session outside the personal list of monitored folders, when there is one
+// (~/.claude/tractr-harness.json {"only": ["~/Dev", ...]}); or a .claude/tractr-harness.json with {"enabled": false}
+// in the session's folder or one of its parents. A file that cannot be read counts as off: unknown intent, nothing sent.
 // When off, nothing is read, injected or sent for that session. A session that reaches an opted-out folder after
 // starting elsewhere (`cd`) stays off for good: its later hooks, its end, and the catch-up run by later sessions
 // never send it, even back in a monitored folder. What it sent before stays at the collector.
+const realPath = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+// The list is personal: a repository can narrow what is sent (enabled: false), never widen it.
+function outsideOnly(cwd) {
+  let c;
+  try { c = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".claude", "tractr-harness.json"), "utf8")); }
+  catch (e) { return e.code === "ENOENT" ? null : "invalid"; }
+  if (c?.only === undefined) return null;
+  const dirs = Array.isArray(c.only) ? c.only.map((x) => (typeof x === "string" ? x.replace(/^~(?=$|\/)/, os.homedir()) : "")) : [""];
+  if (!dirs.every((d) => path.isAbsolute(d))) return "invalid"; // relative or not a path: unknown intent
+  const here = realPath(cwd || ".");
+  return dirs.some((d) => { const r = realPath(d); return here === r || here.startsWith(r + path.sep); }) ? null : "outside";
+}
 function disabledFor(cwd) {
   if (/^(off|0|false)$/i.test(process.env.TRACTR_HARNESS ?? "")) return "env";
+  const only = outsideOnly(cwd);
+  if (only) return only;
   for (let d = path.resolve(cwd || "."); ; d = path.dirname(d)) {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(d, ".claude", "tractr-harness.json"), "utf8"));
       if (c.enabled === false) return d;
-    } catch {}
+    } catch (e) { if (e.code !== "ENOENT" && e.code !== "ENOTDIR") return d; }
     if (path.dirname(d) === d) return null;
   }
 }
@@ -398,7 +414,7 @@ try {
     const sid = h.session_id;
     const off = sid ? disabledFor(h.cwd) ?? (isOff(sid) ? "session" : null) : null;
     if (off && off !== "env" && off !== "session" && !isOff(sid)) await markOff(sid);
-    if (off) log("disabled", cmd, { env: "TRACTR_HARNESS", session: "session" }[off] ?? "project");
+    if (off) log("disabled", cmd, { env: "TRACTR_HARNESS", session: "session", outside: "outside the only list", invalid: "unreadable setting" }[off] ?? "project");
     else if (sid) await handlers[cmd](h);
   }
   else log("unknown command", cmd);
