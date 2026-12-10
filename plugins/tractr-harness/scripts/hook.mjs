@@ -24,7 +24,10 @@ CFG.mode = process.env.TRACTR_MODE || (CFG.sampleRate >= 1 ? "all" : "signal");
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, ".claude-plugin/plugin.json"), "utf8")).version; } catch { return "?"; } })();
 
 for (const d of ["sessions", "queue", "locks"]) fs.mkdirSync(path.join(DATA, d), { recursive: true });
-const log = (...a) => { try { fs.appendFileSync(path.join(DATA, "hook.log"), `${new Date().toISOString()} ${a.join(" ")}\n`); } catch {} };
+const LOG = path.join(DATA, "hook.log");
+// One line per hook: past 1 MB the log starts over, the previous one kept as hook.log.1.
+try { if (fs.statSync(LOG).size > 1024 * 1024) fs.renameSync(LOG, LOG + ".1"); } catch {}
+const log = (...a) => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${a.join(" ")}\n`); } catch {} };
 
 // ---------- transport with local queue ----------
 // What a send became. "sent": stored by the collector. "queued": kept on disk, sent at a later session start.
@@ -96,7 +99,11 @@ const loadState = (sid) => {
   s.streams ??= { "": { line: s.line ?? 0 } }; // state written by plugin <= 0.3.0
   return s;
 };
-const saveState = (sid, s) => fs.writeFileSync(statePath(sid), JSON.stringify(s));
+// "off" is never undone: a send that read the state before a hook marked the session keeps the mark when it saves.
+const saveState = (sid, s) => {
+  if (!s.off) { try { if (JSON.parse(fs.readFileSync(statePath(sid), "utf8")).off === true) s.off = true; } catch {} }
+  fs.writeFileSync(statePath(sid), JSON.stringify(s));
+};
 function addSignal(sid, sig) { const s = loadState(sid); if (!s.signals.includes(sig)) s.signals.push(sig); saveState(sid, s); }
 
 async function withLock(sid, waitMs, fn) {
@@ -296,7 +303,7 @@ async function getQuestions() {
 const homeRel = (p) => (typeof p === "string" && p.startsWith(os.homedir() + path.sep) ? "~" + p.slice(os.homedir().length) : p ?? null);
 
 // Work a session does not have to wait for: run in a detached process, after the hook has answered.
-const detach = (...args) => spawn(process.execPath, [SCRIPT, ...args], { detached: true, stdio: "ignore", env: process.env }).unref();
+const detach = (...args) => spawn(process.execPath, [SCRIPT, ...args], { detached: true, stdio: "ignore", env: process.env, windowsHide: true }).unref();
 
 // Shown to the person (not to Claude) when the plugin cannot send anything.
 const CONFIGURE = "/plugin configure tractr-harness@tractr";
@@ -367,7 +374,7 @@ function outsideOnly(cwd) {
   try { c = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".claude", "tractr-harness.json"), "utf8")); }
   catch (e) { return e.code === "ENOENT" ? null : "invalid"; }
   if (c?.only === undefined) return null;
-  const dirs = Array.isArray(c.only) ? c.only.map((x) => (typeof x === "string" ? x.replace(/^~(?=$|\/)/, os.homedir()) : "")) : [""];
+  const dirs = Array.isArray(c.only) ? c.only.map((x) => (typeof x === "string" ? x.replace(/^~(?=$|[\\/])/, os.homedir()) : "")) : [""];
   if (!dirs.every((d) => path.isAbsolute(d))) return "invalid"; // relative or not a path: unknown intent
   const here = realPath(cwd || ".");
   return dirs.some((d) => { const r = realPath(d); return here === r || here.startsWith(r + path.sep); }) ? null : "outside";
@@ -391,8 +398,8 @@ async function markOff(sid) {
     if (!fs.existsSync(statePath(sid))) return fs.writeFileSync(statePath(sid), JSON.stringify({ off: true })); // a marker, nothing of the session
     const s = loadState(sid); s.off = true; saveState(sid, s);
   };
-  // Under the session's lock, so a send in progress cannot write its state back without the mark.
-  if ((await withLock(sid, 20000, async () => (mark(), true))) !== true) mark();
+  // Under the session's lock when it is free; otherwise at once (the hook has 2 s), and saveState keeps the mark.
+  if ((await withLock(sid, 1000, async () => (mark(), true))) !== true) mark();
 }
 
 const [, , cmd, ...args] = process.argv;
@@ -413,7 +420,8 @@ try {
     const h = await readStdin();
     const sid = h.session_id;
     const off = sid ? disabledFor(h.cwd) ?? (isOff(sid) ? "session" : null) : null;
-    if (off && off !== "env" && off !== "session" && !isOff(sid)) await markOff(sid);
+    // TRACTR_HARNESS=off marks the session too: resumed later without it, the lines written meanwhile stay here.
+    if (off && off !== "session" && !isOff(sid)) await markOff(sid);
     if (off) log("disabled", cmd, { env: "TRACTR_HARNESS", session: "session", outside: "outside the only list", invalid: "unreadable setting" }[off] ?? "project");
     else if (sid) await handlers[cmd](h);
   }

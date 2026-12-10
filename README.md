@@ -58,14 +58,17 @@ Tant qu'elle n'a pas collé son jeton, rien ne part.
 
 ### Pour toi seul, dans un dépôt
 
-Dans un terminal, depuis le dossier du dépôt, lance `claude`, puis :
+Dans un terminal, depuis le dossier du dépôt :
 
-```text
-/plugin marketplace add tractr/claude-plugins
-/plugin install tractr-harness@tractr
+```bash
+claude plugin marketplace add tractr/claude-plugins
 ```
 
-Choisis l'installation pour ce dépôt (« project scope »).
+```bash
+claude plugin install tractr-harness@tractr --scope local
+```
+
+`--scope local` installe le plugin pour toi seul, dans ce dépôt : le réglage va dans `.claude/settings.local.json`, jamais commité. Sans `--scope`, le plugin serait installé pour tous tes projets.
 
 ### Coller ton jeton
 
@@ -79,7 +82,9 @@ Colle le jeton sur la ligne **Jeton TRACTR** (il s'affiche masqué), laisse les 
 
 Ne passe pas le jeton en argument d'une commande (`claude plugin install … --config api_token=…`) : il resterait dans l'historique de ton terminal.
 
-Ouvre ensuite une nouvelle session. Si un message « TRACTR harness : … » s'affiche en haut, l'envoi ne marche pas : le message dit pourquoi et quoi faire.
+Ouvre ensuite une nouvelle session. Si un message « TRACTR harness : … » s'affiche en haut, l'envoi ne marche pas : le message dit pourquoi et quoi faire. `/mcp` doit lister `tractr-harness`. L'absence de message ne suffit pas : si le serveur de TRACTR est injoignable, le plugin garde tout sur ton poste sans rien afficher et l'envoie plus tard. Ton contact chez TRACTR peut confirmer ce qui est arrivé. Le journal du plugin est dans `~/.claude/plugins/data/tractr-harness-tractr/hook.log`.
+
+Le plugin a besoin de Node.js 18 ou plus (`node --version`) : sans lui, chaque événement affiche une erreur de hook et rien n'est envoyé.
 
 L'app de bureau Claude utilise les mêmes plugins : une fois installé depuis le terminal, il vaut aussi pour elle.
 
@@ -90,7 +95,7 @@ L'app de bureau Claude utilise les mêmes plugins : une fois installé depuis le
 | Un dossier, pour toute l'équipe | ajouter `.claude/tractr-harness.json` contenant `{"enabled": false}` dans ce dossier (à la racine d'un dépôt, il se commite) |
 | Un dépôt, pour toi seul | dans le dépôt : `claude plugin disable tractr-harness@tractr --scope local` |
 | Tout sauf certains dossiers, pour toi seul | la liste des dossiers suivis, ci-dessous |
-| Une session | lancer `TRACTR_HARNESS=off claude` |
+| Une session | lancer `TRACTR_HARNESS=off claude` ; elle n'est plus jamais envoyée, même reprise plus tard sans la variable |
 | Ton poste | `/plugin disable tractr-harness@tractr` |
 
 Quand l'envoi est coupé, le plugin ne lit rien, n'injecte rien et n'envoie rien.
@@ -114,7 +119,7 @@ Seules les sessions lancées dans un de ces dossiers ou leurs sous-dossiers sont
 
 ## Mettre à jour
 
-Avec `"autoUpdate": true`, Claude Code met le plugin à jour seul. Sinon : `/plugin marketplace update tractr`.
+Avec `"autoUpdate": true`, Claude Code met le plugin à jour seul. Sinon, dans un terminal : `claude plugin marketplace update tractr` (le catalogue), puis `claude plugin update tractr-harness@tractr` (le plugin), et redémarre tes sessions.
 
 ## Une question
 

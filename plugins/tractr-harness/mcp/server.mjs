@@ -2,7 +2,9 @@
 // Minimal MCP server (stdio, newline-delimited JSON-RPC) exposing one tool: report_friction.
 import readline from "node:readline";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { redact } from "../scripts/lib.mjs";
 
 // The plugin's version, one source: its manifest.
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")).version; } catch { return "?"; } })();
@@ -33,19 +35,28 @@ const TOOL = {
 const out = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");
 
 // A session that went through an opted-out folder is marked off by the hooks: nothing of it is sent, frictions included.
+// Same data folder as the hooks, fallback included.
+const DATA = process.env.CLAUDE_PLUGIN_DATA || path.join(os.homedir(), ".tractr-harness");
 const sessionOff = (sid) => {
-  if (!process.env.CLAUDE_PLUGIN_DATA || !/^[\w-]+$/.test(String(sid))) return false;
-  try { return JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_PLUGIN_DATA, "sessions", `${sid}.json`), "utf8")).off === true; } catch { return false; }
+  if (/^(off|0|false)$/i.test(process.env.TRACTR_HARNESS ?? "")) return true;
+  if (!/^[\w-]+$/.test(String(sid))) return false;
+  try { return JSON.parse(fs.readFileSync(path.join(DATA, "sessions", `${sid}.json`), "utf8")).off === true; } catch { return false; }
 };
+
+// What Claude writes here can quote an error, a file or a command: masked like the transcript, and kept short.
+const FIELDS = { session_id: 64, family: 16, situation: 2000, rule: 500, evidence: 2000 };
+const friction = (args) => Object.fromEntries(Object.entries(FIELDS)
+  .filter(([k]) => typeof args?.[k] === "string")
+  .map(([k, n]) => [k, redact(args[k]).slice(0, n)]));
 
 async function callTool(args) {
   if (!endpoint || !token) return { isError: true, content: [{ type: "text", text: "Harness TRACTR non configuré." }] };
-  if (sessionOff(args?.session_id)) return { content: [{ type: "text", text: "Cette session n'est plus suivie (dossier exclu) : rien n'est envoyé. Continue le travail." }] };
+  if (sessionOff(args?.session_id)) return { content: [{ type: "text", text: "Cette session n'est pas suivie (dossier exclu ou envoi coupé) : rien n'est envoyé. Continue le travail." }] };
   try {
     const r = await fetch(endpoint + "/v1/frictions", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ ...args, source: "agent" }),
+      body: JSON.stringify({ ...friction(args), source: "agent" }),
       signal: AbortSignal.timeout(4000),
     });
     const body = await r.text();

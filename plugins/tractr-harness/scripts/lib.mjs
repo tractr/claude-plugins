@@ -29,12 +29,17 @@ const PATTERNS = [
   [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/g, "[REDACTED_GITHUB_TOKEN]", 0],
   [/\bglpat-[A-Za-z0-9_-]{20,}\b/g, "[REDACTED_GITLAB_TOKEN]", 0],
   [/\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g, "[REDACTED_SLACK_TOKEN]", 0],
+  [/\b[rs]k_(?:live|test)_[A-Za-z0-9]{10,}/g, "[REDACTED_STRIPE_KEY]", 0],
+  [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, "[REDACTED_GITHUB_TOKEN]", 0],
+  [/\bnpm_[A-Za-z0-9]{30,}\b/g, "[REDACTED_NPM_TOKEN]", 0],
   [/\bthc_[A-Za-z0-9_-]{20,}\b/g, "[REDACTED_HARNESS_TOKEN]", 0],
   [/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "[REDACTED_JWT]", 0],
   [/\b(Bearer|Basic)\s+([A-Za-z0-9._~+/=-]{16,})/g, "$1 [REDACTED]", 2],
   [/(\/\/)[^\s/:@]+:([^\s/@]+)@/g, "$1[REDACTED_CREDENTIALS]@", 2],
-  [/((?:password|passwd|pwd|mot de passe|mdp|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)["']?\s*(?:[:=]|\best\b)\s*["'`]?)([^\s"'`,;]{6,})/gi, "$1[REDACTED]", 2],
-  [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[EMAIL]", 0],
+  // A name that contains one of these words, prefixed or suffixed (STRIPE_SECRET_KEY, CLOUDFLARE_API_TOKEN,
+  // db-password), quoted or not, JSON-escaped or not ({\"password\": \"x\"} inside a tool input).
+  [/((?:\b[A-Za-z0-9]+[_-]){0,4}(?:password|passwd|pwd|mot de passe|mdp|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)(?:[_-][A-Za-z0-9]+){0,4}\\?["']?\s*(?:[:=]|\best\b)\s*\\?["'`]?)([^\s"'`,;\\]{6,})/gi, "$1[REDACTED]", 2],
+  [/\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}\b/g, "[EMAIL]", 0], // bounded: an unbounded run is quadratic on long hyphenated text
 ];
 
 const hashSecret = (s) => createHash("sha256").update(s).digest("hex").slice(0, 32);
